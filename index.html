@@ -117,6 +117,18 @@
   .ms.done label{color:var(--sub); text-decoration:line-through}
   .planner-head{display:flex; justify-content:space-between; align-items:end; gap:12px; flex-wrap:wrap; margin-top:26px}
   .planner-head h2{font-size:28px}
+  .pal{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0 4px}
+  .palbtn{background:rgba(31,27,46,.8);border:1px solid var(--line);color:var(--sub);border-radius:999px;padding:8px 14px;font-size:13px;font-weight:700;cursor:pointer;transition:all .15s}
+  .palbtn.sel{border-color:var(--accent);color:var(--text);box-shadow:0 0 14px rgba(255,137,6,.35)}
+  .mrow{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+  .mlabel{width:40px;font-size:11px;font-weight:800;letter-spacing:.12em;color:var(--sub);flex-shrink:0}
+  .mcells{display:grid;grid-template-columns:repeat(31,1fr);gap:3px;flex:1}
+  .ycell{aspect-ratio:1;border-radius:4px;background:var(--line);opacity:.5;cursor:pointer;transition:transform .1s ease}
+  .ycell:hover{transform:scale(1.3);opacity:1}
+  .ycell.c1{background:#f9c80e;opacity:1}
+  .ycell.c2{background:#2cb67d;opacity:1}
+  .ycell.c3{background:#ff8906;opacity:1}
+  .ycell.c4{background:#e53170;opacity:1}
   @media print{
     body{background:#fff; color:#000}
     header.top, .planner-head .btn, footer.foot{display:none}
@@ -131,6 +143,7 @@
     <nav class="tabs">
       <button id="tabCreate" class="active" onclick="showView('create')">Make my card</button>
       <button id="tabPlanner" onclick="showView('planner')">2027 planner</button>
+      <button id="tabGrid" onclick="showView('grid')">365 grid</button>
     </nav>
   </header>
 
@@ -196,6 +209,27 @@
     <div class="quarters" id="quarters"></div>
   </section>
 
+  <section id="view-grid" class="view">
+    <div class="planner-head">
+      <div>
+        <h2>2027, one snapshot</h2>
+        <p style="color:var(--sub)">Paint your whole year. Click or drag cells. <strong style="color:#f9c80e">Yellow is the one big goal</strong> — if a month barely shows any yellow, make room for it.</p>
+      </div>
+      <div class="row" style="margin:0">
+        <button class="btn ghost" onclick="exportGrid()">Export PNG</button>
+        <button class="btn ghost" onclick="clearGrid()">Clear</button>
+      </div>
+    </div>
+    <div class="pal" id="palRow">
+      <button class="palbtn sel" id="pal1" onclick="setPal(1)">★ big goal</button>
+      <button class="palbtn" id="pal2" onclick="setPal(2)">● habit</button>
+      <button class="palbtn" id="pal3" onclick="setPal(3)">● work</button>
+      <button class="palbtn" id="pal4" onclick="setPal(4)">● rest</button>
+    </div>
+    <div id="gridStats" style="margin:14px 0;color:var(--sub);font-size:14px"></div>
+    <div id="gridWrap" class="step-card"></div>
+  </section>
+
   <footer class="foot">
     Yearbook — free &amp; open. Made with 💜 · <span id="hostLine"></span>
   </footer>
@@ -204,7 +238,7 @@
 
 <script>
 /* ================= State ================= */
-const LS_KEY='yearb…e-v1';
+const LS_KEY='yearbook-2026-state-v1';
 const THEMES={
   midnight:{bg1:'#0f0e17',bg2:'#1a1423',accent:'#ff8906',text:'#fffffe',sub:'#a7a9be',name:'Midnight'},
   sunset:{bg1:'#1c0714',bg2:'#5c1238',accent:'#ff8a5c',text:'#fff1e8',sub:'#e3b3a0',name:'Sunset'},
@@ -220,9 +254,12 @@ let S=load();
 function showView(v){
   document.getElementById('view-create').classList.toggle('active',v==='create');
   document.getElementById('view-planner').classList.toggle('active',v==='planner');
+  document.getElementById('view-grid').classList.toggle('active',v==='grid');
   document.getElementById('tabCreate').classList.toggle('active',v==='create');
   document.getElementById('tabPlanner').classList.toggle('active',v==='planner');
+  document.getElementById('tabGrid').classList.toggle('active',v==='grid');
   if(v==='planner') renderPlanner();
+  if(v==='grid') renderGrid();
   window.scrollTo(0,0);
 }
 document.getElementById('hostLine').textContent=location.host||'yearbook';
@@ -458,6 +495,72 @@ function exportPlan(){
     md+=`\n## ${q}\n\n**Goal:** ${g.goal||'—'}\n`+(g.ms.some(m=>m)?'\nMilestones:\n'+g.ms.filter(Boolean).map(m=>'- [ ] '+m).join('\n')+'\n':'');
   });
   const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([md],{type:'text/markdown'})); a.download='my-2027-plan.md'; a.click(); toast('Plan exported 🗓️');
+}
+
+/* ================= 365 grid ================= */
+const PAL=[null,'#f9c80e','#2cb67d','#ff8906','#e53170'];
+const PALNAME=[null,'big goal','habit','work','rest'];
+const DIMS=[31,28,31,30,31,30,31,31,30,31,30,31]; // 2027 is not a leap year
+const MONTHS=['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
+let paintColor=1, painting=false;
+function gridArr(){ if(!Array.isArray(S.grid)||S.grid.length!==365){ S.grid=Array(365).fill(0); save(); } return S.grid; }
+function setPal(c){ paintColor=c; for(let i=1;i<=4;i++) document.getElementById('pal'+i).classList.toggle('sel',i===c); }
+function renderGrid(){
+  const box=document.getElementById('gridWrap'); box.innerHTML='';
+  const g=gridArr(); let idx=0;
+  DIMS.forEach((n,mi)=>{
+    const row=document.createElement('div'); row.className='mrow';
+    const lab=document.createElement('span'); lab.className='mlabel'; lab.textContent=MONTHS[mi]; row.appendChild(lab);
+    const cells=document.createElement('div'); cells.className='mcells';
+    for(let d=0;d<n;d++){
+      const c=document.createElement('div'); c.className='ycell'+(g[idx]?' c'+g[idx]:''); c.dataset.i=idx; c.title=MONTHS[mi]+' '+(d+1);
+      c.addEventListener('pointerdown',e=>{e.preventDefault();painting=true;paintCell(c);});
+      c.addEventListener('pointerenter',()=>{ if(painting) paintCell(c); });
+      cells.appendChild(c); idx++;
+    }
+    row.appendChild(cells); box.appendChild(row);
+  });
+  window.addEventListener('pointerup',()=>painting=false);
+  gridStats();
+}
+function paintCell(c){ const i=+c.dataset.i; const g=gridArr(); const next=(g[i]===paintColor)?0:paintColor; g[i]=next; save(); c.className='ycell'+(next?' c'+next:''); gridStats(); }
+function clearGrid(){ if(!confirm('Clear the whole year?')) return; S.grid=Array(365).fill(0); save(); renderGrid(); }
+function gridStats(){
+  const g=gridArr(); const counts=[0,0,0,0,0]; g.forEach(v=>counts[v]++);
+  document.getElementById('gridStats').innerHTML=
+    `<strong style="color:#f9c80e">${counts[1]}</strong> big-goal days · <strong>${counts[2]}</strong> habit · <strong>${counts[3]}</strong> work · <strong>${counts[4]}</strong> rest`+
+    (counts[1]<10?' <span style="color:var(--warn)">— barely any yellow yet. Make room for the one big goal.</span>':'');
+}
+function exportGrid(){
+  const cell=30,gap=4,lx=64,P=40;
+  const rowH=cell+gap; const W=lx+31*(cell+gap)+P, H=130+12*rowH+110;
+  const cv=document.createElement('canvas'); cv.width=W; cv.height=H;
+  const ctx=cv.getContext('2d');
+  ctx.fillStyle='#0f0e17'; ctx.fillRect(0,0,W,H);
+  ctx.font='900 34px "Space Grotesk",-apple-system,sans-serif'; ctx.fillStyle='#fffffe';
+  ctx.fillText('MY 2027 — 365 days, one snapshot',P,70);
+  ctx.font='600 20px "Space Grotesk",sans-serif'; ctx.fillStyle='#a7a9be';
+  ctx.fillText('★ yellow = the one big goal',P,98);
+  const g=gridArr(); let idx=0;
+  DIMS.forEach((n,mi)=>{
+    const y=130+mi*rowH;
+    ctx.font='800 16px "Space Grotesk",sans-serif'; ctx.fillStyle='#a7a9be'; ctx.fillText(MONTHS[mi],P,y+cell-8);
+    for(let d=0;d<n;d++){
+      const x=lx+d*(cell+gap); const v=g[idx++];
+      ctx.fillStyle=v?PAL[v]:'#322a45'; ctx.globalAlpha=v?1:.5;
+      ctx.beginPath(); if(ctx.roundRect) ctx.roundRect(x,y,cell,cell,5); else ctx.rect(x,y,cell,cell); ctx.fill();
+      ctx.globalAlpha=1;
+    }
+  });
+  const ly=130+12*rowH+24; let lx2=P;
+  for(let c=1;c<=4;c++){
+    ctx.fillStyle=PAL[c]; ctx.beginPath(); if(ctx.roundRect) ctx.roundRect(lx2,ly,22,22,5); else ctx.rect(lx2,ly,22,22); ctx.fill();
+    ctx.fillStyle='#a7a9be'; ctx.font='600 18px "Space Grotesk",sans-serif'; ctx.fillText(PALNAME[c],lx2+30,ly+17);
+    lx2+=ctx.measureText(PALNAME[c]).width+76;
+  }
+  ctx.font='600 18px "Space Grotesk",sans-serif'; ctx.fillStyle='#a7a9be';
+  ctx.fillText('made with Yearbook · '+(location.host||'yearbook')+' · free, no account',P,H-40);
+  cv.toBlob(b=>{ const a=document.createElement('a'); a.href=URL.createObjectURL(b); a.download='yearbook-2027-grid.png'; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),5000); toast('Grid exported 📊'); });
 }
 </script>
 </body>

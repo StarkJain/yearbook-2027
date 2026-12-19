@@ -19,6 +19,7 @@ Title: I built a free tool to turn 2026 into one card before it ends (no account
 Body: "Most of us will let 2026 evaporate between Dec 31 and Jan 1. I built Yearbook (free, runs entirely in your browser — nothing is uploaded) because I needed something concrete: answer 6 prompts (3 wins, the hardest moment, 3 words, what you leave behind) and it renders a shareable 4:5 card of your year. Then it gives you a quarter-by-quarter 2027 planner you can export or print. It takes 2 minutes. Here's the link: [URL]. If you make one, drop it below — I want to see everyone's cards."
 
 ## TikTok / Reels (3 hooks, all <15s, screen recording + voiceover)
+0. **The snapshot hook (the softgirlnocode lane, validated Dec 18: 1,901 comments in 5h):** screen-record the 365-grid view getting painted → "I built my whole 2027 in one snapshot. Comment *yearbook*." See marketing/reel-playbook.md.
 1. "Spotify made me a Wrapped. So I made myself a Yearbook." → show chaos of December → card renders → post it.
 2. "POV: it's Dec 30 and your 2026 is about to evaporate." → open app, fill 3 wins fast (satisfying), card drops, caption copies.
 3. "The 2-minute ritual that makes January 1st not a lie." → card → planner → print → sticker on laptop.
